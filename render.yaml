@@ -15,18 +15,14 @@ services:
     healthCheckPath: /
 
     envVars:
-      # Render automatically provides PORT — app.py reads it via os.environ.get("PORT", 8080)
-      - key: PORT
-        generateValue: false   # Render injects this automatically; listed here for clarity
-
-      # Path to the PDF folder, relative to the repo root.
-      # On Render the PDFs must be committed inside the repo (see note below).
+      # Path to the PDF folder inside the repo
       - key: PDF_DIR
         value: documentos UPAO
 
-      # Python output unbuffered so logs appear immediately in Render dashboard
+      # Unbuffered output so logs appear immediately in Render dashboard
       - key: PYTHONUNBUFFERED
         value: "1"
 
       - key: PYTHONIOENCODING
-        value: "utf-8"
+        value: utf-8
+
