@@ -21,7 +21,10 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 MAIN_PY = os.path.join(SCRIPT_DIR, "main.py")
 INDEX_FILE = os.path.join(PROJECT_DIR, "index.pkl")
-PDF_DIR = os.path.join(PROJECT_DIR, "..", "documentos UPAO")
+# On Render, PDFs live beside the repo root; locally they are in ../documentos UPAO
+PDF_DIR = os.environ.get("PDF_DIR", os.path.join(PROJECT_DIR, "..", "documentos UPAO"))
+# Render injects PORT; fall back to 8080 for local use
+PORT = int(os.environ.get("PORT", 8080))
 
 HTML_CONTENT = """<!DOCTYPE html>
 <html lang="es">
@@ -691,35 +694,44 @@ def find_free_port(start_port=8080):
     return 8080
 
 def main():
-    print("====================================================")
-    print("    ASISTENTE DE BÚSQUEDA ACADÉMICA UPAO (RAG Local)")
-    print("====================================================")
-    
-    port = find_free_port(8080)
-    server_address = ("", port)
-    
+    print("ASISTENTE DE BUSQUEDA ACADEMICA UPAO (RAG)")
+    print(f"Puerto: {PORT}")
+
+    # Auto-build index on startup if not present (needed on fresh Render deploy)
+    if not os.path.exists(INDEX_FILE):
+        print("Index not found. Building index from PDFs...")
+        if os.path.exists(PDF_DIR) and os.path.isdir(PDF_DIR):
+            result = subprocess.run(
+                [sys.executable, MAIN_PY,
+                 "--index",
+                 "--pdf-dir", PDF_DIR,
+                 "--index-file", INDEX_FILE,
+                 "--verbose"],
+                capture_output=False
+            )
+            if result.returncode != 0:
+                print("WARNING: Index build failed. Queries may not work.", file=sys.stderr)
+            else:
+                print("Index built successfully.")
+        else:
+            print(f"WARNING: PDF directory '{PDF_DIR}' not found. Set PDF_DIR env var.", file=sys.stderr)
+
+    # Bind to 0.0.0.0 so Render can reach the port
+    server_address = ("0.0.0.0", PORT)
+
     try:
         httpd = HTTPServer(server_address, RAGGUIHandler)
     except Exception as e:
-        print(f"Error starting local web server: {e}", file=sys.stderr)
+        print(f"Error starting web server: {e}", file=sys.stderr)
         return 1
-        
-    url = f"http://localhost:{port}/"
-    print(f"\nServidor local iniciado exitosamente.")
-    print(f"Dirección de acceso: {url}")
-    print("Abriendo automáticamente la interfaz en tu navegador por defecto...")
-    
-    # Automatically open the browser
-    webbrowser.open(url)
-    
-    print("\nPresiona CTRL+C en esta consola para detener el servidor local.")
-    print("----------------------------------------------------")
-    
+
+    print(f"Server running on http://0.0.0.0:{PORT}/")
+
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\nServidor detenido por el usuario. Saliendo...")
-    
+        print("Server stopped.")
+
     return 0
 
 if __name__ == "__main__":

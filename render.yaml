@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: upao-rag-search
+    runtime: python
+    region: oregon
+    plan: free
+
+    # Build: install Python dependencies
+    buildCommand: pip install -r requirements.txt
+
+    # Start: launch the web GUI server from Proyecto/app.py
+    startCommand: python Proyecto/app.py
+
+    # Health check endpoint (Render pings / every 30s)
+    healthCheckPath: /
+
+    envVars:
+      # Render automatically provides PORT — app.py reads it via os.environ.get("PORT", 8080)
+      - key: PORT
+        generateValue: false   # Render injects this automatically; listed here for clarity
+
+      # Path to the PDF folder, relative to the repo root.
+      # On Render the PDFs must be committed inside the repo (see note below).
+      - key: PDF_DIR
+        value: documentos UPAO
+
+      # Python output unbuffered so logs appear immediately in Render dashboard
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
+      - key: PYTHONIOENCODING
+        value: "utf-8"
